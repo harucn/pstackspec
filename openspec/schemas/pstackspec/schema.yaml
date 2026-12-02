@@ -6,7 +6,8 @@ description: >
   Proposal, specs, design, and tasks follow the built-in spec-driven instructions;
   this schema only adds the pstack steps, research, and verify.
 
-# pstack skills can't be invoked through the Skill tool. Read them as described in "Reading pstack" in the proposal instruction.
+# pstack skills can't be invoked through the Skill tool, so every instruction that uses one
+# says where to read it. `openspec instructions` returns one artifact's instruction at a time.
 artifacts:
   - id: proposal
     generates: proposal.md
@@ -34,8 +35,14 @@ artifacts:
     description: How the affected subsystems work today
     template: research.md
     instruction: |
-      Apply pstack's `how` to the subsystems the proposal touches (see "Reading pstack" in the
-      proposal instruction). Write its findings following the template, citing code as file:line.
+      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
+      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
+      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
+      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
+      tell the user to install pstack and stop.
+
+      Apply pstack's `how` to the subsystems the proposal touches. Write its findings following
+      the template, citing code as file:line.
       Include the existing tests and the commands that run them. Record only how things work
       today. Scope belongs to the proposal, and implementation choices belong to design and tasks.
 
@@ -68,9 +75,15 @@ artifacts:
       This artifact is conditional ("create only if"); whether to create it also follows the
       spec-driven instruction.
 
-      If you create it, generate options with Phases A–C of pstack's `architect` (see "Reading
-      pstack" in the proposal instruction). Use research.md as Phase A's grounding, and run `how`
-      only on subsystems it doesn't cover. Phase D onward happens in apply.
+      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
+      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
+      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
+      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
+      tell the user to install pstack and stop.
+
+      If you create it, generate options with Phases A–C of pstack's `architect`. Use research.md
+      as Phase A's grounding, and run `how` only on subsystems it doesn't cover. Phase D onward
+      happens in apply.
       In Context, point to research.md instead of restating how the code works today.
       In Decisions, write the caller-side usage, a sketch of the chosen types, and the rejected
       alternatives with the reason for each. Name the data shapes first, following pstack's
@@ -84,6 +97,12 @@ artifacts:
     description: An implementation checklist split into verifiable units
     template: tasks.md
     instruction: |
+      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
+      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
+      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
+      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
+      tell the user to install pstack and stop.
+
       Follow the `instruction` from
       `openspec instructions tasks --change "<name>" --schema spec-driven --json`.
       In addition: following pstack's `principle-sequence-verifiable-units`, make each task a unit
@@ -104,11 +123,17 @@ artifacts:
     instruction: |
       If tasks.md still has unchecked boxes, stop without writing and point the user to `/openspec-apply-change`.
 
+      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
+      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
+      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
+      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
+      tell the user to install pstack and stop.
+
       1. For each Requirement / Scenario in the delta specs, find the code and tests that satisfy it.
          Mark anything missing, or without a test, as CRITICAL. Do the same for each check of
          correctness in the proposal that no Scenario covers, using the task that verifies it.
       2. Run `openspec validate "<name>"`.
-      3. Apply pstack's `blast-radius` to the diff (see "Reading pstack" in the proposal instruction).
+      3. Apply pstack's `blast-radius` to the diff.
          Back each fact you claim is safe with something you ran. If you can't, write unproven.
       4. Apply `interrogate` only if design questions remain open. Don't fix anything automatically.
       Set Result to PASS only when there are zero CRITICAL items. Don't archive unless it is PASS.
@@ -119,8 +144,14 @@ apply:
   requires: [tasks]
   tracks: tasks.md
   instruction: |
+    Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
+    `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
+    `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
+    `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
+    tell the user to install pstack and stop.
+
     Implement the tasks in order with pstack's `poteto-mode` feature playbook (the refactoring
-    playbook if the change is purely structural). See "Reading pstack" in the proposal instruction.
+    playbook if the change is purely structural).
 
     - Have a subagent (`pstack:poteto-agent`) write the code. Put the task, the related
       Requirements / Scenarios, the type sketch from design.md, the relevant file:line from
