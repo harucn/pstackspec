@@ -2,16 +2,16 @@ name: pstackspec
 version: 1
 description: >
   A workflow that layers pstack skills on top of spec-driven.
-  sharpen → proposal → specs / design → tasks → apply → verify.
+  proposal → research → specs / design → tasks → apply → verify.
   Proposal, specs, design, and tasks follow the built-in spec-driven instructions;
-  this schema only adds the pstack steps.
+  this schema only adds the pstack steps, research, and verify.
 
-# pstack skills can't be invoked through the Skill tool. Read them as described in "Reading pstack" in the sharpen instruction.
+# pstack skills can't be invoked through the Skill tool. Read them as described in "Reading pstack" in the proposal instruction.
 artifacts:
-  - id: sharpen
-    generates: sharpen.md
-    description: A sharpened version of the request and the current state of the affected subsystems
-    template: sharpen.md
+  - id: proposal
+    generates: proposal.md
+    description: Why the change is needed and what it covers
+    template: proposal.md
     instruction: |
       Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
       `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
@@ -19,24 +19,31 @@ artifacts:
       `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
       tell the user to install pstack and stop.
 
-      1. Apply `sharpen` to the request. Show the rewritten request to the user and get their
-         approval before moving on.
-      2. Apply `how` to the affected subsystems.
-      3. Write the approved request and the `how` findings following the template. Cite the
-         current code as file:line.
+      1. Apply pstack's `sharpen` to the request. Show the rewritten request to the user and get
+         their approval before writing anything.
+      2. Follow the `instruction` from
+         `openspec instructions proposal --change "<name>" --schema spec-driven --json`.
+         In Why, quote the original request (an excerpt if it is long) and state the problem it
+         solves. In What Changes, list the scope of the approved request as bullets, including how
+         to tell the result is correct; leave methods to design. Don't restate the approved request
+         in Why. Keep Impact at the level of systems and APIs; files belong in research.md.
     requires: []
 
-  - id: proposal
-    generates: proposal.md
-    description: Why the change is needed and what it covers
-    template: proposal.md
+  - id: research
+    generates: research.md
+    description: How the affected subsystems work today
+    template: research.md
     instruction: |
-      Follow the `instruction` from
-      `openspec instructions proposal --change "<name>" --schema spec-driven --json`.
-      In addition: start Why and What Changes from Sharpened in sharpen.md, and reflect
-      Done Means in Impact.
+      Apply pstack's `how` to the subsystems the proposal touches (see "Reading pstack" in the
+      proposal instruction). Write its findings following the template, citing code as file:line.
+      Include the existing tests and the commands that run them. Record only how things work
+      today. Scope belongs to the proposal, and implementation choices belong to design and tasks.
+
+      If the findings change the proposal's What Changes or Capabilities, fix proposal.md and get
+      the user's approval for the change before writing research.md. If they change whether the
+      change needs `skip_specs: true`, update `.openspec.yaml`.
     requires:
-      - sharpen
+      - proposal
 
   - id: specs
     generates: "specs/**/*.md"
@@ -45,9 +52,11 @@ artifacts:
     instruction: |
       Follow the `instruction` from
       `openspec instructions specs --change "<name>" --schema spec-driven --json`.
-      In addition: make each Scenario granular enough to become the name of a test written in apply.
+      In addition: make each Scenario granular enough to become the name of a test written in apply,
+      and turn every behavioral check of correctness in the proposal into a Scenario.
     requires:
       - proposal
+      - research
 
   - id: design
     generates: design.md
@@ -60,12 +69,15 @@ artifacts:
       spec-driven instruction.
 
       If you create it, generate options with Phases A–C of pstack's `architect` (see "Reading
-      pstack" in the sharpen instruction). Phase D onward happens in apply.
+      pstack" in the proposal instruction). Use research.md as Phase A's grounding, and run `how`
+      only on subsystems it doesn't cover. Phase D onward happens in apply.
+      In Context, point to research.md instead of restating how the code works today.
       In Decisions, write the caller-side usage, a sketch of the chosen types, and the rejected
       alternatives with the reason for each. Name the data shapes first, following pstack's
       `principle-model-the-domain`.
     requires:
       - proposal
+      - research
 
   - id: tasks
     generates: tasks.md
@@ -75,12 +87,15 @@ artifacts:
       Follow the `instruction` from
       `openspec instructions tasks --change "<name>" --schema spec-driven --json`.
       In addition: following pstack's `principle-sequence-verifiable-units`, make each task a unit
-      that closes build → verify → commit. Give each task a verification command.
+      that closes build → verify → commit. Give each task a verification command, preferring the
+      existing tests and commands listed in research.md. Every check of correctness in the
+      proposal that no Scenario covers becomes a task's verification command.
       When done, apply pstack's `interrogate` to proposal, specs, design, and tasks, and apply
       its Act On items before marking this artifact complete.
     requires:
       - specs
       - design
+      - research
 
   - id: verify
     generates: verify.md
@@ -90,9 +105,10 @@ artifacts:
       If tasks.md still has unchecked boxes, stop without writing and point the user to `/openspec-apply-change`.
 
       1. For each Requirement / Scenario in the delta specs, find the code and tests that satisfy it.
-         Mark anything missing, or without a test, as CRITICAL.
+         Mark anything missing, or without a test, as CRITICAL. Do the same for each check of
+         correctness in the proposal that no Scenario covers, using the task that verifies it.
       2. Run `openspec validate "<name>"`.
-      3. Apply pstack's `blast-radius` to the diff (see "Reading pstack" in the sharpen instruction).
+      3. Apply pstack's `blast-radius` to the diff (see "Reading pstack" in the proposal instruction).
          Back each fact you claim is safe with something you ran. If you can't, write unproven.
       4. Apply `interrogate` only if design questions remain open. Don't fix anything automatically.
       Set Result to PASS only when there are zero CRITICAL items. Don't archive unless it is PASS.
@@ -104,10 +120,11 @@ apply:
   tracks: tasks.md
   instruction: |
     Implement the tasks in order with pstack's `poteto-mode` feature playbook (the refactoring
-    playbook if the change is purely structural). See "Reading pstack" in the sharpen instruction.
+    playbook if the change is purely structural). See "Reading pstack" in the proposal instruction.
 
     - Have a subagent (`pstack:poteto-agent`) write the code. Put the task, the related
-      Requirements / Scenarios, the type sketch from design.md, and the verification command in the brief.
+      Requirements / Scenarios, the type sketch from design.md, the relevant file:line from
+      research.md, and the verification command in the brief.
     - Read the diff yourself and run the task's verification command. Only after it passes,
       check the box and commit.
     - For each decision, append one row to `<changeDir>/decisions.tsv` in pstack's

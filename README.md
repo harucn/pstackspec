@@ -2,14 +2,13 @@
 
 [![License: MIT](https://img.shields.io/github/license/harucn/pstackspec)](LICENSE)
 
-pstackspec is an OpenSpec custom schema that wraps the built-in `spec-driven` workflow with [pstack](https://github.com/cursor/plugins/tree/main/pstack) skills. It sharpens your change request before writing specs and verifies every scenario after implementation.
+pstackspec is an OpenSpec custom schema that wraps the built-in `spec-driven` workflow with [pstack](https://github.com/cursor/plugins/tree/main/pstack) skills. It sharpens your change request before writing the proposal, records how the affected code works today, and verifies every scenario after implementation.
 
-Proposal, specs, design, and tasks follow the `spec-driven` format as-is, so they stay in sync when you update OpenSpec.
+Proposal, specs, design, and tasks follow the `spec-driven` format as-is, so they stay in sync when you update OpenSpec. pstackspec adds only the `research` and `verify` artifacts.
 
 ```text
-sharpen ──→ proposal ──→ specs ──→ tasks ──→ apply ──→ verify ──→ archive
-                │                     ↑
-                └──→ design ──────────┘
+proposal ──→ research ─┬─→ specs ──┬─→ tasks ──→ apply ──→ verify ──→ archive
+                       └─→ design ─┘
 ```
 
 ## Requirements
@@ -44,20 +43,20 @@ To go one step at a time:
 
 ```text
 /openspec-new-change my-feature
-/openspec-continue-change   # one artifact per run: sharpen → proposal → specs → design → tasks
+/openspec-continue-change   # one artifact per run: proposal → research → specs → design → tasks
 /openspec-apply-change
 /openspec-continue-change   # creates verify.md
 /openspec-archive-change
 ```
 
-`/openspec-ff-change` and `/openspec-propose` create everything from sharpen to tasks in one go, pausing only for your approval at sharpen. They stop before verify, so run `/openspec-continue-change` after apply to create it.
+`/openspec-ff-change` and `/openspec-propose` create everything from proposal to tasks in one go, pausing only for your approval at proposal. They stop before verify, so run `/openspec-continue-change` after apply to create it.
 
 ## Workflow
 
 | Stage | pstack skills | Output | Gate |
 | --- | --- | --- | --- |
-| sharpen | `sharpen`, `how` | `sharpen.md`: the sharpened request, current code (file:line), and how to tell it's done | Waits for you to approve the rewritten request |
-| proposal | — (plain `spec-driven`) | `proposal.md` | |
+| proposal | `sharpen` | `proposal.md`: the original request quoted in Why, and the sharpened scope and how to tell it's done in What Changes | Waits for you to approve the rewritten request |
+| research | `how` | `research.md`: how the affected code works today (file:line) and its existing tests, read by specs, design, tasks, and apply | |
 | specs | — (plain `spec-driven`) | `specs/**/spec.md`, with scenarios granular enough to become test names | |
 | design (optional) | `architect` Phases A–C, `principle-model-the-domain` | `design.md`: caller-side usage, type sketches, rejected alternatives | |
 | tasks | `principle-sequence-verifiable-units`, then `interrogate` | `tasks.md`: each task is one build → verify → commit cycle | |
