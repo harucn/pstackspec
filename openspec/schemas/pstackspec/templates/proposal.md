@@ -1,5 +1,9 @@
 # Proposal
 
+## Open decisions
+
+<!-- Only what a human must decide. For each: the default assumed here, the alternative, and the answer once given. "None" if there is none. -->
+
 ## Why
 
 <!-- Explain the motivation for this change. What problem does this solve? Why now? -->

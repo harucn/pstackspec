@@ -1,164 +1,141 @@
 name: pstackspec
-version: 1
+version: 3
 description: >
-  A workflow that layers pstack skills on top of spec-driven.
-  proposal → research → specs / design → tasks → apply → verify.
-  Proposal, specs, design, and tasks follow the built-in spec-driven instructions;
-  this schema only adds the pstack steps, research, and verify.
-
-# pstack skills can't be invoked through the Skill tool, so every instruction that uses one
-# says where to read it. `openspec instructions` returns one artifact's instruction at a time.
+  Agree on behavior in OpenSpec, build and prove it with pstack.
+  proposal → specs → apply. No design.md and no tasks.md.
 artifacts:
   - id: proposal
     generates: proposal.md
-    description: Why the change is needed and what it covers
+    description: Initial proposal document outlining the change
     template: proposal.md
     instruction: |
-      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
-      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
-      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
-      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
-      tell the user to install pstack and stop.
+      This workflow agrees on behavior in OpenSpec and builds and proves it with pstack. The only
+      artifacts are proposal.md (why, and the decisions a human made) and the delta specs (the
+      scenarios). There is no design.md and no tasks.md. Design is explored in code during apply.
 
-      1. Apply pstack's `sharpen` to the request. Show the rewritten request to the user and get
-         their approval before writing anything.
-      2. Follow the `instruction` from
-         `openspec instructions proposal --change "<name>" --schema spec-driven --json`.
-         In Why, quote the original request (an excerpt if it is long) and state the problem it
-         solves. In What Changes, list the scope of the approved request as bullets, including how
-         to tell the result is correct; leave methods to design. Don't restate the approved request
-         in Why. Keep Impact at the level of systems and APIs; files belong in research.md.
+      pstack: take the `installPath` of `pstack@cursor-plugins` in
+      `~/.claude/plugins/installed_plugins.json` as `<pstack>`. If it is not there, tell the user to
+      install pstack and stop. Read `<pstack>/docs/harness/claude-code.md` once per session. To run a
+      pstack skill, read `<pstack>/skills/<name>/SKILL.md` and follow it.
+
+      Before you write proposal.md:
+      1. Run `in-your-own-words` on the request. The restatement opens your final reply and
+         becomes the Why of proposal.md.
+      2. Run `sharpen` on the request, unless the change cannot go deeper (a typo, a rename).
+      3. Run `how` over the code the change touches.
+
+      Rules while you plan:
+      - The only project files you may write are the artifact files under the change directory. Do
+        not edit source, tests, or config, do not commit, and do not open a PR.
+      - Do not write a design or a task list anywhere.
+      - `## Open decisions` in proposal.md holds only what a human must decide:
+        a. a choice that makes the change wider or narrower than the words of the request,
+        b. a choice that changes behavior existing users rely on, or that cannot be undone,
+        c. a preference that neither the conventions of the codebase nor an experiment can settle.
+        Give each one the default you assumed and the alternative, and list them in your final reply.
+        Write "None" when nothing qualifies. Decide everything else yourself. Values and edge cases
+        go into scenarios. What the change leaves out goes under What Changes. The names and shapes
+        of an API are yours to decide.
+
+      When the human answers an open decision, write the answer under that decision in proposal.md
+      and bring the delta specs in line with it, in the same turn.
+
+      OpenSpec's approval gates and stop conditions stay in force, and OpenSpec wins where the two
+      conflict.
+
+      Then write proposal.md. For its sections and format, follow the `instruction` field of
+      `openspec instructions proposal --change "<name>" --schema spec-driven --json`, with two
+      differences. `## Open decisions` is the first section, as defined above. This workflow has
+      no design.md and no tasks.md, so ignore what that instruction says about them:
+      implementation details are decided in code during apply.
     requires: []
-
-  - id: research
-    generates: research.md
-    description: How the affected subsystems work today
-    template: research.md
-    instruction: |
-      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
-      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
-      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
-      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
-      tell the user to install pstack and stop.
-
-      Apply pstack's `how` to the subsystems the proposal touches. Write its findings following
-      the template, citing code as file:line.
-      Include the existing tests and the commands that run them. Record only how things work
-      today. Scope belongs to the proposal, and implementation choices belong to design and tasks.
-
-      If the findings change the proposal's What Changes or Capabilities, fix proposal.md and get
-      the user's approval for the change before writing research.md. If they change whether the
-      change needs `skip_specs: true`, update `.openspec.yaml`.
-    requires:
-      - proposal
 
   - id: specs
     generates: "specs/**/*.md"
-    description: Delta specs
+    description: Detailed specifications for the change
     template: spec.md
     instruction: |
-      Follow the `instruction` from
-      `openspec instructions specs --change "<name>" --schema spec-driven --json`.
-      In addition: make each Scenario granular enough to become the name of a test written in apply,
-      and turn every behavioral check of correctness in the proposal into a Scenario.
+      pstack: take the `installPath` of `pstack@cursor-plugins` in
+      `~/.claude/plugins/installed_plugins.json` as `<pstack>`. If it is not there, tell the user to
+      install pstack and stop. Read `<pstack>/docs/harness/claude-code.md` once per session. To run a
+      pstack skill, read `<pstack>/skills/<name>/SKILL.md` and follow it.
+
+      Rules for this workflow:
+      - If you have not run `how` over the code the change touches in this session, run it before
+        you write.
+      - Specs state only behavior that a user of the software can observe. Do not choose an
+        implementation. Do not write a design or a task list anywhere.
+      - The specs assume the default of each open decision in proposal.md, or its answer once the
+        human has given one. Values and edge cases that no human must decide go into scenarios.
+      - The only project files you may write are the artifact files under the change directory. Do
+        not edit source, tests, or config, do not commit, and do not open a PR.
+
+      OpenSpec's approval gates and stop conditions stay in force, and OpenSpec wins where the two
+      conflict.
+
+      Then write the delta specs. For their paths, delta operations, and format, follow the
+      `instruction` field of
+      `openspec instructions specs --change "<name>" --schema spec-driven --json`. This workflow
+      has no design.md and no tasks.md, so ignore what that instruction says about them.
     requires:
       - proposal
-      - research
-
-  - id: design
-    generates: design.md
-    description: Types, signatures, and module boundaries
-    template: design.md
-    instruction: |
-      Follow the `instruction` from
-      `openspec instructions design --change "<name>" --schema spec-driven --json`.
-      This artifact is conditional ("create only if"); whether to create it also follows the
-      spec-driven instruction.
-
-      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
-      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
-      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
-      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
-      tell the user to install pstack and stop.
-
-      If you create it, generate options with Phases A–C of pstack's `architect`. Use research.md
-      as Phase A's grounding, and run `how` only on subsystems it doesn't cover. Phase D onward
-      happens in apply.
-      In Context, point to research.md instead of restating how the code works today.
-      In Decisions, write the caller-side usage, a sketch of the chosen types, and the rejected
-      alternatives with the reason for each. Name the data shapes first, following pstack's
-      `principle-model-the-domain`.
-    requires:
-      - proposal
-      - research
-
-  - id: tasks
-    generates: tasks.md
-    description: An implementation checklist split into verifiable units
-    template: tasks.md
-    instruction: |
-      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
-      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
-      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
-      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
-      tell the user to install pstack and stop.
-
-      Follow the `instruction` from
-      `openspec instructions tasks --change "<name>" --schema spec-driven --json`.
-      In addition: following pstack's `principle-sequence-verifiable-units`, make each task a unit
-      that closes build → verify → commit. Give each task a verification command, preferring the
-      existing tests and commands listed in research.md. Every check of correctness in the
-      proposal that no Scenario covers becomes a task's verification command.
-      When done, apply pstack's `interrogate` to proposal, specs, design, and tasks, and apply
-      its Act On items before marking this artifact complete.
-    requires:
-      - specs
-      - design
-      - research
-
-  - id: verify
-    generates: verify.md
-    description: Whether the change meets the specs, and where it could break things
-    template: verify.md
-    instruction: |
-      If tasks.md still has unchecked boxes, stop without writing and point the user to `/openspec-apply-change`.
-
-      Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
-      `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
-      `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
-      `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
-      tell the user to install pstack and stop.
-
-      1. For each Requirement / Scenario in the delta specs, find the code and tests that satisfy it.
-         Mark anything missing, or without a test, as CRITICAL. Do the same for each check of
-         correctness in the proposal that no Scenario covers, using the task that verifies it.
-      2. Run `openspec validate "<name>"`.
-      3. Apply pstack's `blast-radius` to the diff.
-         Back each fact you claim is safe with something you ran. If you can't, write unproven.
-      4. Apply `interrogate` only if design questions remain open. Don't fix anything automatically.
-      Set Result to PASS only when there are zero CRITICAL items. Don't archive unless it is PASS.
-    requires:
-      - tasks
 
 apply:
-  requires: [tasks]
-  tracks: tasks.md
+  requires: [specs]
   instruction: |
-    Reading pstack: take the `installPath` of `pstack@cursor-plugins` in
-    `~/.claude/plugins/installed_plugins.json` as `<pstack>`, then Read and follow
-    `<pstack>/skills/<name>/SKILL.md`. If you haven't read it yet this session, read
-    `<pstack>/docs/harness/claude-code.md` first. If pstack is not in `installed_plugins.json`,
-    tell the user to install pstack and stop.
+    This instruction has two readers. If you are running verify checks (in
+    /openspec-verify-change or as the verify subagent of an apply), follow
+    only "Verifying" below and change nothing. Otherwise follow "Implementing".
 
-    Implement the tasks in order with pstack's `poteto-mode` feature playbook (the refactoring
-    playbook if the change is purely structural).
+    pstack: take the `installPath` of `pstack@cursor-plugins` in
+    `~/.claude/plugins/installed_plugins.json` as `<pstack>`. If it is not there, tell the user to
+    install pstack and stop. Read `<pstack>/docs/harness/claude-code.md` once per session. To run a
+    pstack skill, read `<pstack>/skills/<name>/SKILL.md` and follow it.
 
-    - Have a subagent (`pstack:poteto-agent`) write the code. Put the task, the related
-      Requirements / Scenarios, the type sketch from design.md, the relevant file:line from
-      research.md, and the verification command in the brief.
-    - Read the diff yourself and run the task's verification command. Only after it passes,
-      check the box and commit.
-    - For each decision, append one row to `<changeDir>/decisions.tsv` in pstack's
-      `show-me-your-work` format. Whether to commit it follows "Where it lives" in `show-me-your-work`.
-    - Do the playbook's "Opening a PR" step only when the user asks.
-    - When every task is done, tell the user to run `/openspec-continue-change` to move on to verify.
+    ## Implementing
+
+    Implement the change so that every scenario in the specs holds. Starting apply accepts the
+    defaults of the open decisions in proposal.md that are still unanswered. A change without
+    delta specs (`skip_specs: true`) has no scenarios: implement what proposal.md lists under
+    What Changes, and leave the behavior of the software as it is.
+
+    1. Before you change any code, check the change directory with `git status`. If it has
+       uncommitted files, commit that directory and nothing else, with a message that names the
+       change. Skip this when the project is not a git repository.
+    2. Read `<pstack>/skills/poteto-mode/SKILL.md` and run it as if the user had typed
+       `/pstack:poteto-mode` followed by proposal.md and the delta specs. Run the whole matched
+       playbook from its first step. How to build is yours to decide.
+    3. As a rule, every scenario ends with a test that guards it. See that test fail once, by
+       writing it first or by removing the implementation for a moment. Where a scenario cannot
+       be guarded by a test, say why in your final reply.
+    4. Commit your work as you go. When you finish, leave nothing uncommitted.
+    5. If a scenario turns out wrong or cannot be met as written, stop and tell the user. Do not
+       change the specs yourself.
+    6. When the implementation is done, do not end your turn. Start one fresh subagent that has
+       not seen your work. Give it the change name and nothing about what you did. Have it run the
+       checks of the openspec-verify-change skill under "Verifying" below, and return its report.
+    7. Then stop and show the report. Do not archive the change, and do not fix what the report
+       found. If the report has no CRITICAL issue, tell the user to try the change and then run
+       /openspec-archive-change. If it has one, tell the user the two ways forward: ask you to fix
+       the implementation, or change the scenario and run apply again.
+    8. Push or open a PR only when the user asks.
+
+    ## Verifying
+
+    - Read `<pstack>/skills/principle-prove-it-works/SKILL.md` and follow it.
+    - For each scenario, exercise the real software as its user would (call the API, run the
+      command, drive the UI, read the stored value back) and report what you observed. A passing
+      build or a reading of the code is not proof.
+    - For each scenario, name the test that guards it.
+    - Report each scenario as observed, guarded by a test only, or not verified. A scenario that
+      fails or is not verified is a CRITICAL issue. A scenario that you observed but that no test
+      guards is a WARNING.
+    - A change without delta specs has no scenarios. Check each item under What Changes in
+      proposal.md against the real software in the same way, and run the existing tests to see
+      that behavior did not change. An item that does not hold, or a test that now fails, is a
+      CRITICAL issue.
+    - Throwaway scripts go outside the project. Do not edit source, tests, or specs. Do not commit
+      and do not archive.
+
+    OpenSpec's approval gates and stop conditions stay in force, and OpenSpec wins where the two
+    conflict.

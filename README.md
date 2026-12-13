@@ -2,19 +2,16 @@
 
 [![License: MIT](https://img.shields.io/github/license/harucn/pstackspec)](LICENSE)
 
-pstackspec is an OpenSpec custom schema that wraps the built-in `spec-driven` workflow with [pstack](https://github.com/cursor/plugins/tree/main/pstack) skills. It sharpens your change request before writing the proposal, records how the affected code works today, and verifies every scenario after implementation.
+pstackspec connects [OpenSpec](https://github.com/Fission-AI/OpenSpec) to [pstack](https://github.com/cursor/plugins/tree/main/pstack). OpenSpec keeps what people agreed on: why a change is made, the decisions a human took, and the scenarios the software must satisfy. pstack builds the change and proves that it works.
 
-Proposal, specs, design, and tasks follow the `spec-driven` format as-is, so they stay in sync when you update OpenSpec. pstackspec adds only the `research` and `verify` artifacts.
+A change has two artifacts, `proposal.md` and the delta specs. It has no `design.md` and no `tasks.md`. The agent explores the design in code during apply.
 
-```text
-proposal ──→ research ─┬─→ specs ──┬─→ tasks ──→ apply ──→ verify ──→ archive
-                       └─→ design ─┘
-```
+pstackspec is one OpenSpec schema. It has no skill and no CLI of its own. You keep using the standard OpenSpec commands.
 
 ## Requirements
 
-- OpenSpec CLI 1.14+, with your project initialized via `openspec init --tools claude`
-- The `new`, `continue`, and `verify` workflows enabled (add them with `openspec config profile`, then run `openspec update`)
+- OpenSpec CLI 2.0 or later, with your project initialized by `openspec init --tools claude`. Tested with 2.3.0. If the project was initialized by an older CLI, run `openspec update` after you upgrade.
+- The `verify` workflow enabled. The default profile does not include it. Add it with `openspec config profile`, then run `openspec update`. Do the same for `ff`, `new`, and `continue` if you use them.
 - Claude Code with the pstack plugin
 
   ```text
@@ -22,47 +19,66 @@ proposal ──→ research ─┬─→ specs ──┬─→ tasks ──→ a
   /plugin install pstack@cursor-plugins
   ```
 
-## Installation
+## Install
 
-Run in your project root:
+Run this at the root of your project. It replaces `openspec/schemas/pstackspec/`:
 
 ```bash
-tmp=$(mktemp -d)
-git clone --depth 1 https://github.com/harucn/pstackspec.git "$tmp"
-rm -rf openspec/schemas/pstackspec && mkdir -p openspec/schemas
-cp -R "$tmp/openspec/schemas/pstackspec" openspec/schemas/
-rm -rf "$tmp"
-sed -i.bak 's/^schema: .*/schema: pstackspec/' openspec/config.yaml && rm openspec/config.yaml.bak
+rm -rf /tmp/pstackspec
+git clone --depth 1 https://github.com/harucn/pstackspec /tmp/pstackspec
+mkdir -p openspec/schemas
+rm -rf openspec/schemas/pstackspec
+cp -R /tmp/pstackspec/openspec/schemas/pstackspec openspec/schemas/
 ```
 
-This copies the schema into `openspec/schemas/pstackspec/` and makes it the default in `openspec/config.yaml`. Commit both so your teammates get it too. To update, run the same commands again.
+Then set `schema: pstackspec` in `openspec/config.yaml`. That line is all pstackspec needs there, and whatever else the file holds stays as it is.
 
-## Usage
+Commit the files so that your teammates get them too.
 
-To go one step at a time:
+### Upgrade from an earlier pstackspec
+
+Earlier versions used other workflows: first a `pstackspec` schema with research, design, tasks, and verify artifacts, then the built-in `spec-driven` schema. A change records only the name of its schema. So archive the changes that are in progress before you install this version. Otherwise an old change is read with the new two-artifact workflow.
+
+## Use
+
+You type three commands:
 
 ```text
-/openspec-new-change my-feature
-/openspec-continue-change   # one artifact per run: proposal → research → specs → design → tasks
+/openspec-propose add CSV export
 /openspec-apply-change
-/openspec-continue-change   # creates verify.md
 /openspec-archive-change
 ```
 
-`/openspec-ff-change` and `/openspec-propose` create everything from proposal to tasks in one go, pausing only for your approval at proposal. They stop before verify, so run `/openspec-continue-change` after apply to create it.
+There are two ways to start a change. Both are standard OpenSpec commands, and pstackspec leaves the choice of when to ask you to them:
 
-## Workflow
+- `/openspec-propose` asks you first when the request leaves the scope or the behavior unclear, then writes the proposal and the specs.
+- `/openspec-ff-change` does not ask. It decides, writes the proposal and the specs, and lists what it decided for you under `## Open decisions`.
 
-| Stage | pstack skills | Output | Gate |
-| --- | --- | --- | --- |
-| proposal | `sharpen` | `proposal.md`: the original request quoted in Why, and the sharpened scope and how to tell it's done in What Changes | Waits for you to approve the rewritten request |
-| research | `how` | `research.md`: how the affected code works today (file:line) and its existing tests, read by specs, design, tasks, and apply | |
-| specs | — (plain `spec-driven`) | `specs/**/spec.md`, with scenarios granular enough to become test names | |
-| design (optional) | `architect` Phases A–C, `principle-model-the-domain` | `design.md`: caller-side usage, type sketches, rejected alternatives | |
-| tasks | `principle-sequence-verifiable-units`, then `interrogate` | `tasks.md`: each task is one build → verify → commit cycle | |
-| apply | `poteto-mode` feature / refactoring playbooks, `show-me-your-work` | Code, commits, and `decisions.tsv` | Opens a PR only when asked |
-| verify | `blast-radius`, plus `interrogate` if design questions remain open | `verify.md`: code and tests for each scenario, and an overall PASS / FAIL | Doesn't archive on FAIL |
+Review the proposal and the specs before you start apply. The proposal opens with `## Open decisions`, the choices that are yours, each with the default the agent assumed. Answer one in chat and the agent records the answer in the proposal and updates the specs to match. Starting apply accepts the defaults you did not answer. Apply then implements the change, has a fresh subagent verify it, and stops with the verify report. Try the result yourself, then archive the change.
+
+You never start pstack yourself. Apply also stops when a scenario turns out wrong. `/openspec-verify-change` still works on its own.
+
+## How it works
+
+The schema defines the two artifacts and lets apply start as soon as the specs exist. For the format of the proposal and the specs, its instructions point to the built-in `spec-driven` schema instead of copying it, so the format follows your OpenSpec version. A change that alters no behavior sets `skip_specs: true` and needs only the proposal. Apply and verify then go by What Changes in the proposal and by the existing tests.
+
+The instructions of the schema say what pstack does at each stage. OpenSpec returns them for the proposal, for the specs, and for apply. `/openspec-verify-change` reads the apply instructions, so the verify rules sit there too. Archive is left as OpenSpec ships it:
+
+| Stage | What the agent does |
+| --- | --- |
+| Propose | Runs `in-your-own-words`, `sharpen`, and `how`, then writes the proposal and the delta specs. The restatement becomes the Why. Whether the agent asks you before it writes is up to the command you started with. `## Open decisions` comes first in the proposal and holds only what a human must decide: a choice that makes the change wider or narrower than the request, a choice that changes behavior existing users rely on or that cannot be undone, and a preference that neither the codebase nor an experiment can settle. Each one carries the default the agent assumed and the alternative. The agent decides everything else, and values and edge cases go into scenarios. The agent writes only the artifact files. |
+| Apply | Commits the change directory if it is not committed yet, then commits its work as it goes. Runs `poteto-mode` on the proposal and the specs, from the first step of the playbook it matches. How to build is the agent's call. As a rule, every scenario ends with a test, and the agent says why where one does not. The agent checks that the test fails without the change, where the behavior is new. If a scenario is wrong or cannot be met, the agent stops and tells you. It does not change the specs. When the implementation is done, a fresh subagent that has not seen the work runs the verify checks. The agent then stops and shows the report. It does not archive the change and does not fix what the report found. On a CRITICAL issue, you choose: have the agent fix the implementation, or change the scenario and run apply again. |
+| Verify | Follows `principle-prove-it-works`. For each scenario, the agent exercises the real software, names the test that guards it, and reports the scenario as observed, guarded by a test only, or not verified. A scenario that fails or is not verified is a CRITICAL issue. A scenario that works but has no test is a WARNING. |
+| Archive | You run it after you have tried the change. It is the standard OpenSpec archive, unchanged: it asks whether to sync the delta specs into the main specs, then moves the change to the archive. It does not commit. |
+
+If pstack is not installed, the agent says so and stops. Where pstack and OpenSpec conflict, OpenSpec wins.
+
+## Limits
+
+- Tested with Claude Code only. The instructions read the plugin path from `~/.claude/plugins/installed_plugins.json`.
+- The schema instructions are instructions to the agent, not hard gates.
+- Apply commits to the current branch: the proposal and the specs before it starts, and the code as it goes. Start it on the branch you want the commits on. Archive leaves the move and the spec sync for you to commit. The agent pushes or opens a PR only when you ask.
 
 ## License
 
-MIT ([LICENSE](LICENSE)). The proposal, spec, design, and tasks templates in `openspec/schemas/pstackspec/templates/` are copied from OpenSpec's `spec-driven` schema (MIT, see `openspec/schemas/pstackspec/LICENSE.openspec`).
+MIT ([LICENSE](LICENSE)). The proposal and spec templates in `openspec/schemas/pstackspec/templates/` are adapted from OpenSpec's `spec-driven` schema (MIT, see `openspec/schemas/pstackspec/LICENSE.openspec`).
